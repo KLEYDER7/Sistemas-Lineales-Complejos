@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Optimización Metabólica — Aves Neotropicales</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #21262d;
+    --accent: #c9a84c;
+    --accent2: #4fa3a5;
+    --accent3: #e05c5c;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --green: #56d364;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --serif: 'Playfair Display', serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 3rem 1.5rem;
+    display: flex;
+    align-items: flex-end;
+    gap: 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(201,168,76,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-bird {
+    font-size: 3.5rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 12px rgba(201,168,76,0.4));
+  }
+  .header-text h1 {
+    font-family: var(--serif);
+    font-size: 1.8rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.2;
+  }
+  .header-text h1 span { color: var(--accent); }
+  .header-text p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 0.4rem;
+    letter-spacing: 0.05em;
+  }
+  .badge {
+    margin-left: auto;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  /* LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 100px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    overflow-y: auto;
+    max-height: calc(100vh - 100px);
+    position: sticky;
+    top: 0;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  /* Scenario selector */
+  .scenario-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .scenario-tab {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font-family: var(--sans);
+  }
+  .scenario-tab:hover { border-color: var(--accent); background: rgba(201,168,76,0.05); }
+  .scenario-tab.active { border-color: var(--accent); background: rgba(201,168,76,0.1); }
+  .scenario-tab .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-ideal { background: var(--green); }
+  .dot-stress { background: var(--accent3); }
+  .dot-bad { background: var(--accent2); }
+  .scenario-tab .tab-info { flex: 1; }
+  .scenario-tab .tab-name { font-size: 0.82rem; font-weight: 500; }
+  .scenario-tab .tab-desc { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+  /* Matrix editor */
+  .matrix-editor { display: flex; flex-direction: column; gap: 0.5rem; }
+  .matrix-row { display: flex; gap: 0.35rem; align-items: center; }
+  .matrix-row label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    width: 18px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .matrix-row input {
+    width: 60px;
+    padding: 0.3rem 0.4rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+  .matrix-row input:focus { outline: none; border-color: var(--accent); }
+  .matrix-row .sep {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+  .col-headers {
+    display: flex;
+    gap: 0.35rem;
+    padding-left: 22px;
+  }
+  .col-headers span {
+    width: 60px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* Tolerance & omega */
+  .param-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .param-row label {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    flex: 1;
+  }
+  .param-row input {
+    width: 90px;
+    padding: 0.35rem 0.5rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    text-align: right;
+  }
+  .param-row input:focus { outline: none; border-color: var(--accent); }
+
+  /* Run button */
+  .run-btn {
+    padding: 0.75rem 1.5rem;
+    background: var(--accent);
+    border: none;
+    border-radius: 4px;
+    color: #0d1117;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+  }
+  .run-btn:hover { background: #e0bc5e; transform: translateY(-1px); }
+  .run-btn:active { transform: translateY(0); }
+
+  /* MAIN CONTENT */
+  .content {
+    padding: 1.5rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  /* Context card */
+  .context-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1rem;
+  }
+  .ctx-item { display: flex; flex-direction: column; gap: 0.3rem; }
+  .ctx-item .ctx-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .ctx-item .ctx-val {
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  .ctx-item .ctx-desc { font-size: 0.72rem; color: var(--muted); }
+
+  /* System display */
+  .system-display {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+  }
+  .system-display h3 {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.8rem;
+  }
+  .equations {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .eq {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: var(--text);
+    padding: 0.3rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .eq:last-child { border-bottom: none; }
+  .eq .eq-label { color: var(--muted); margin-right: 0.5rem; }
+  .eq .coeff { color: var(--accent); }
+  .eq .rhs { color: var(--accent2); }
+
+  /* Results grid */
+  .results-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  /* Method card */
+  .method-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+    transition: border-color 0.3s;
+  }
+  .method-card.converged { border-color: rgba(86,211,100,0.3); }
+  .method-card.diverged { border-color: rgba(224,92,92,0.3); }
+  .method-card h4 {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 0.8rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .method-card h4 .status {
+    font-size: 0.6rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 10px;
+  }
+  .status.ok { background: rgba(86,211,100,0.15); color: var(--green); }
+  .status.fail { background: rgba(224,92,92,0.15); color: var(--accent3); }
+  .status.na { background: rgba(139,148,158,0.15); color: var(--muted); }
+
+  .method-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 0.8rem;
+  }
+  .stat { display: flex; flex-direction: column; gap: 0.15rem; }
+  .stat-label { font-size: 0.62rem; color: var(--muted); font-family: var(--mono); }
+  .stat-val { font-size: 0.88rem; font-weight: 500; font-family: var(--mono); }
+
+  .solution-vec {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+  }
+  .sol-chip {
+    padding: 0.2rem 0.5rem;
+    background: rgba(201,168,76,0.08);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+  }
+  .sol-chip span { color: var(--muted); }
+
+  /* Convergence chart */
+  .chart-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+  }
+  .chart-section h3 {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .chart-wrapper { position: relative; height: 280px; }
+
+  /* Comparison table */
+  .table-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+  }
+  .table-section h3 {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+  }
+  th {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid rgba(33,38,45,0.6);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .tick { color: var(--green); }
+  .cross { color: var(--accent3); }
+
+  /* Error badge */
+  .error-msg {
+    padding: 0.75rem 1rem;
+    background: rgba(224,92,92,0.1);
+    border: 1px solid rgba(224,92,92,0.3);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent3);
+  }
+
+  /* Condition number */
+  .cond-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 1rem;
+    background: rgba(0,0,0,0.3);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+  }
+  .cond-bar .cond-label { color: var(--muted); }
+  .cond-bar .cond-val { color: var(--accent); font-weight: 500; }
+  .cond-bar .cond-interp { color: var(--muted); font-size: 0.65rem; margin-left: auto; }
+
+  /* Biological interpretation */
+  .bio-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+  }
+  .bio-section h3 {
+    font-family: var(--serif);
+    font-size: 1rem;
+    font-style: italic;
+    color: var(--accent2);
+    margin-bottom: 0.75rem;
+  }
+  .bio-section p {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .bio-section strong { color: var(--text); }
+
+  /* 3D plane viz placeholder */
+  .plane-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+  }
+  .plane-section h3 {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  /* 3D canvas wrapper */
+  #plane3d-canvas {
+    width: 100%;
+    height: 360px;
+    display: block;
+    border-radius: 4px;
+    background: #0a0e14;
+    cursor: grab;
+  }
+  #plane3d-canvas:active { cursor: grabbing; }
+  .plane3d-legend {
+    display: flex;
+    gap: 1.2rem;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .plane3d-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+  .plane3d-legend-item .swatch {
+    width: 14px; height: 10px;
+    border-radius: 2px;
+    opacity: 0.7;
+  }
+  .plane3d-hint {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    opacity: 0.7;
+  }
+
+  /* Comparative table (all 3 scenarios) */
+  .comp-table-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem 1.5rem;
+  }
+  .comp-table-section h3 {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .comp-table-section table th.ideal-h { color: #56d364; }
+  .comp-table-section table th.stress-h { color: #e05c5c; }
+  .comp-table-section table th.bad-h   { color: #4fa3a5; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0.2rem 0;
+  }
+
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    padding: 1rem;
+  }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-bird">🦜</div>
+  <div class="header-text">
+    <h1>Optimización Metabólica en <span>Aves Neotropicales</span></h1>
+    <p>MÉTODOS NUMÉRICOS · SISTEMAS LINEALES · BIOLOGÍA MATEMÁTICA</p>
+  </div>
+  <div class="badge">TOL = 10⁻⁶</div>
+</header>
+
+<div class="main">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div>
+      <div class="section-label">Escenario</div>
+      <div class="scenario-tabs">
+        <button class="scenario-tab active" onclick="loadScenario('ideal')">
+          <div class="dot dot-ideal"></div>
+          <div class="tab-info">
+            <div class="tab-name">Caso Ideal</div>
+            <div class="tab-desc">Sistema bien condicionado</div>
+          </div>
+        </button>
+        <button class="scenario-tab" onclick="loadScenario('stress')">
+          <div class="dot dot-stress"></div>
+          <div class="tab-info">
+            <div class="tab-name">Bajo Estrés Migratorio</div>
+            <div class="tab-desc">Demanda energética extrema</div>
+          </div>
+        </button>
+        <button class="scenario-tab" onclick="loadScenario('bad')">
+          <div class="dot dot-bad"></div>
+          <div class="tab-info">
+            <div class="tab-name">Mal Condicionado</div>
+            <div class="tab-desc">Fuentes nutricionalmente similares</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-label">Sistema Ax = b — Editar coeficientes</div>
+      <div class="matrix-editor">
+        <div class="col-headers">
+          <span>x₁ Prot.</span><span>x₂ Líp.</span><span>x₃ Carb.</span><span>| b</span>
+        </div>
+        <div class="matrix-row">
+          <label>E₁</label>
+          <input type="number" id="a00" step="0.1">
+          <input type="number" id="a01" step="0.1">
+          <input type="number" id="a02" step="0.1">
+          <span class="sep">|</span>
+          <input type="number" id="b0" step="0.1">
+        </div>
+        <div class="matrix-row">
+          <label>E₂</label>
+          <input type="number" id="a10" step="0.1">
+          <input type="number" id="a11" step="0.1">
+          <input type="number" id="a12" step="0.1">
+          <span class="sep">|</span>
+          <input type="number" id="b1" step="0.1">
+        </div>
+        <div class="matrix-row">
+          <label>E₃</label>
+          <input type="number" id="a20" step="0.1">
+          <input type="number" id="a21" step="0.1">
+          <input type="number" id="a22" step="0.1">
+          <span class="sep">|</span>
+          <input type="number" id="b2" step="0.1">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Parámetros</div>
+      <div class="param-row">
+        <label>Tolerancia</label>
+        <input type="number" id="tol" value="1e-6" step="1e-7">
+      </div>
+      <div class="param-row">
+        <label>ω (SOR)</label>
+        <input type="number" id="omega" value="1.25" step="0.05" min="0" max="2">
+      </div>
+      <div class="param-row">
+        <label>Máx. iteraciones</label>
+        <input type="number" id="maxIter" value="1000" step="100">
+      </div>
+    </div>
+
+    <button class="run-btn" onclick="runAll()">▶ EJECUTAR ANÁLISIS</button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content" id="content">
+    <div class="loading"><div class="spinner"></div>Cargando escenario inicial…</div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// SCENARIOS
+// ─────────────────────────────────────────────
+const SCENARIOS = {
+  ideal: {
+    name: "Caso Ideal — Homeostasis Normal",
+    A: [[4, 1, 1], [2, 5, 1], [1, 1, 3]],
+    b: [9, 11, 7],
+    exact: [1.5, 1.5, 1.5],
+    bio: `En condiciones de reposo metabólico, el ave (<em>Amazona aestiva</em>, loro amazónico) 
+    mantiene un balance estable. <strong>x₁ = 1.5 g/kg·h de proteínas</strong> sostiene la síntesis 
+    muscular; <strong>x₂ = 1.5 g/kg·h de lípidos</strong> abastece la membrana celular; 
+    <strong>x₃ = 1.5 g/kg·h de carbohidratos</strong> alimenta el metabolismo basal. 
+    Los términos independientes (b) representan el gasto energético por tejido: 
+    muscular (9), digestivo (11) y neural (7) en kcal/kg·h. El sistema es bien condicionado 
+    y todos los métodos convergen rápidamente.`,
+    color: "#56d364"
+  },
+  stress: {
+    name: "Estrés Migratorio — Demanda Extrema",
+    A: [[40, 8, 6], [15, 60, 10], [8, 5, 35]],
+    b: [280, 510, 210],
+    exact: null, // se computa
+    bio: `Durante la migración de <em>Dendroica striata</em> (reinita rayada), el ave puede 
+    recorrer 2,000 km sin escala. Los coeficientes aumentan ~10× respecto al caso ideal. 
+    <strong>x₁ (proteínas)</strong> financia la reconstrucción muscular tras catabolismo intenso; 
+    <strong>x₂ (lípidos)</strong> es el combustible primario de vuelo (≥60% del gasto); 
+    <strong>x₃ (carbohidratos)</strong> regula la glucemia cerebral. Los términos b reflejan 
+    requerimientos energéticos en kcal/kg·h bajo carga máxima. Los métodos iterativos 
+    requieren más iteraciones debido a la mayor magnitud de los coeficientes.`,
+    color: "#e05c5c"
+  },
+  bad: {
+    name: "Mal Condicionado — Fuentes Similares",
+    A: [[4.00, 3.99, 1], [3.99, 3.98, 1], [1, 1, 3]],
+    b: [9.99, 9.97, 7],
+    exact: null,
+    bio: `Cuando el ave consume dos semillas nutricionalmente casi idénticas (e.g., 
+    <em>Cecropia</em> sp. y <em>Ficus</em> sp. con perfiles lipídico-proteicos similares), 
+    las filas 1 y 2 de la matriz son casi paralelas. El número de condición κ(A) >> 1 
+    indica alta sensibilidad: pequeñas variaciones en la ingesta generan grandes cambios 
+    en el balance interno. Biológicamente, el ave no puede "distinguir" la contribución de 
+    cada fuente. Los métodos iterativos pueden divergir o converger muy lentamente; 
+    la factorización LU da la solución exacta pero con alta amplificación del error.`,
+    color: "#4fa3a5"
+  }
+};
+
+let currentScenario = 'ideal';
+let convergenceChart = null;
+
+// ─────────────────────────────────────────────
+// MATRIX MATH UTILS
+// ─────────────────────────────────────────────
+function matVec(A, x) {
+  return A.map(row => row.reduce((s, v, j) => s + v * x[j], 0));
+}
+function vecSub(a, b) { return a.map((v, i) => v - b[i]); }
+function norm(v) { return Math.sqrt(v.reduce((s, x) => s + x * x, 0)); }
+function dot(a, b) { return a.reduce((s, v, i) => s + v * b[i], 0); }
+
+function getMatrix() {
+  const ids = ['a00','a01','a02','a10','a11','a12','a20','a21','a22'];
+  const bids = ['b0','b1','b2'];
+  const A = [
+    [+document.getElementById('a00').value, +document.getElementById('a01').value, +document.getElementById('a02').value],
+    [+document.getElementById('a10').value, +document.getElementById('a11').value, +document.getElementById('a12').value],
+    [+document.getElementById('a20').value, +document.getElementById('a21').value, +document.getElementById('a22').value],
+  ];
+  const b = [+document.getElementById('b0').value, +document.getElementById('b1').value, +document.getElementById('b2').value];
+  return { A, b };
+}
+
+function conditionNumber(A) {
+  // Estimate via max/min singular values approx (Frobenius / min diag for simplicity)
+  // For 3x3 use power iteration for rough estimate
+  try {
+    const norm1 = (M) => Math.max(...M.map(row => row.reduce((s,v)=>s+Math.abs(v),0)));
+    const Ainv = invertMatrix(A);
+    if (!Ainv) return Infinity;
+    return norm1(A) * norm1(Ainv);
+  } catch(e) { return Infinity; }
+}
+
+function invertMatrix(A) {
+  const n = A.length;
+  const aug = A.map((row, i) => {
+    const r = [...row];
+    for (let j = 0; j < n; j++) r.push(i === j ? 1 : 0);
+    return r;
+  });
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let row = col+1; row < n; row++)
+      if (Math.abs(aug[row][col]) > Math.abs(aug[pivot][col])) pivot = row;
+    [aug[col], aug[pivot]] = [aug[pivot], aug[col]];
+    if (Math.abs(aug[col][col]) < 1e-14) return null;
+    const scale = aug[col][col];
+    for (let j = 0; j < 2*n; j++) aug[col][j] /= scale;
+    for (let row = 0; row < n; row++) {
+      if (row === col) continue;
+      const factor = aug[row][col];
+      for (let j = 0; j < 2*n; j++) aug[row][j] -= factor * aug[col][j];
+    }
+  }
+  return aug.map(row => row.slice(n));
+}
+
+// ─────────────────────────────────────────────
+// LU FACTORIZATION (with partial pivoting)
+// ─────────────────────────────────────────────
+function solveLU(A, b) {
+  const n = A.length;
+  const L = Array.from({length:n}, (_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  const U = A.map(r=>[...r]);
+  const P = Array.from({length:n},(_,i)=>i);
+  const pb = [...b];
+
+  for (let k = 0; k < n; k++) {
+    let pivot = k;
+    for (let i = k+1; i < n; i++)
+      if (Math.abs(U[i][k]) > Math.abs(U[pivot][k])) pivot = i;
+    [U[k], U[pivot]] = [U[pivot], U[k]];
+    [pb[k], pb[pivot]] = [pb[pivot], pb[k]];
+    [P[k], P[pivot]] = [P[pivot], P[k]];
+    for (let i = 0; i < k; i++) [L[k][i], L[pivot][i]] = [L[pivot][i], L[k][i]];
+
+    if (Math.abs(U[k][k]) < 1e-14) return { x: null, error: 'Singular' };
+    for (let i = k+1; i < n; i++) {
+      L[i][k] = U[i][k] / U[k][k];
+      for (let j = k; j < n; j++) U[i][j] -= L[i][k] * U[k][j];
+    }
+  }
+  // Forward
+  const y = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    y[i] = pb[i] - L[i].slice(0,i).reduce((s,v,j)=>s+v*y[j],0);
+  }
+  // Back
+  const x = new Array(n).fill(0);
+  for (let i = n-1; i >= 0; i--) {
+    x[i] = (y[i] - U[i].slice(i+1).reduce((s,v,j)=>s+v*x[i+1+j],0)) / U[i][i];
+  }
+  return { x, iters: 0, residuals: [norm(vecSub(matVec(A,x),b))], converged: true };
+}
+
+// ─────────────────────────────────────────────
+// JACOBI
+// ─────────────────────────────────────────────
+function solveJacobi(A, b, tol, maxIter) {
+  const n = A.length;
+  let x = new Array(n).fill(0);
+  const residuals = [];
+  for (let iter = 0; iter < maxIter; iter++) {
+    const xNew = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      let s = b[i];
+      for (let j = 0; j < n; j++) if (j !== i) s -= A[i][j] * x[j];
+      if (Math.abs(A[i][i]) < 1e-14) return { x: null, error: 'División por cero (diagonal)' };
+      xNew[i] = s / A[i][i];
+    }
+    const res = norm(vecSub(matVec(A, xNew), b));
+    residuals.push(res);
+    x = xNew;
+    if (res < tol) return { x, iters: iter+1, residuals, converged: true };
+  }
+  return { x, iters: maxIter, residuals, converged: false };
+}
+
+// ─────────────────────────────────────────────
+// GAUSS-SEIDEL
+// ─────────────────────────────────────────────
+function solveGaussSeidel(A, b, tol, maxIter) {
+  const n = A.length;
+  let x = new Array(n).fill(0);
+  const residuals = [];
+  for (let iter = 0; iter < maxIter; iter++) {
+    const xOld = [...x];
+    for (let i = 0; i < n; i++) {
+      let s = b[i];
+      for (let j = 0; j < n; j++) if (j !== i) s -= A[i][j] * x[j];
+      if (Math.abs(A[i][i]) < 1e-14) return { x: null, error: 'División por cero' };
+      x[i] = s / A[i][i];
+    }
+    const res = norm(vecSub(matVec(A, x), b));
+    residuals.push(res);
+    if (res < tol) return { x, iters: iter+1, residuals, converged: true };
+  }
+  return { x, iters: maxIter, residuals, converged: false };
+}
+
+// ─────────────────────────────────────────────
+// SOR (Successive Over-Relaxation)
+// ─────────────────────────────────────────────
+function solveSOR(A, b, tol, maxIter, omega) {
+  const n = A.length;
+  let x = new Array(n).fill(0);
+  const residuals = [];
+  for (let iter = 0; iter < maxIter; iter++) {
+    for (let i = 0; i < n; i++) {
+      let s = b[i];
+      for (let j = 0; j < n; j++) if (j !== i) s -= A[i][j] * x[j];
+      if (Math.abs(A[i][i]) < 1e-14) return { x: null, error: 'División por cero' };
+      const xGs = s / A[i][i];
+      x[i] = (1 - omega) * x[i] + omega * xGs;
+    }
+    const res = norm(vecSub(matVec(A, x), b));
+    residuals.push(res);
+    if (res < tol) return { x, iters: iter+1, residuals, converged: true };
+  }
+  return { x, iters: maxIter, residuals, converged: false };
+}
+
+// ─────────────────────────────────────────────
+// PRECONDITIONED CONJUGATE GRADIENT (Jacobi precond.)
+// ─────────────────────────────────────────────
+function solvePCG(A, b, tol, maxIter) {
+  const n = A.length;
+  // Jacobi preconditioner M = diag(A)
+  const M_inv = A.map((row, i) => Math.abs(row[i]) > 1e-14 ? 1/row[i] : 1);
+  const applyMinv = v => v.map((val,i) => val * M_inv[i]);
+
+  let x = new Array(n).fill(0);
+  let r = vecSub(b, matVec(A, x));
+  let z = applyMinv(r);
+  let p = [...z];
+  let rz = dot(r, z);
+  const residuals = [];
+
+  for (let iter = 0; iter < maxIter; iter++) {
+    const Ap = matVec(A, p);
+    const pAp = dot(p, Ap);
+    if (Math.abs(pAp) < 1e-14) break;
+    const alpha = rz / pAp;
+    x = x.map((v, i) => v + alpha * p[i]);
+    r = r.map((v, i) => v - alpha * Ap[i]);
+    const res = norm(r);
+    residuals.push(res);
+    if (res < tol) return { x, iters: iter+1, residuals, converged: true };
+    z = applyMinv(r);
+    const rzNew = dot(r, z);
+    const beta = rzNew / rz;
+    p = z.map((v, i) => v + beta * p[i]);
+    rz = rzNew;
+  }
+  return { x, iters: residuals.length, residuals, converged: residuals.length > 0 && residuals[residuals.length-1] < tol };
+}
+
+// ─────────────────────────────────────────────
+// LOAD SCENARIO
+// ─────────────────────────────────────────────
+function loadScenario(key) {
+  currentScenario = key;
+  document.querySelectorAll('.scenario-tab').forEach((t,i) => {
+    t.classList.toggle('active', ['ideal','stress','bad'][i] === key);
+  });
+  const s = SCENARIOS[key];
+  const A = s.A, b = s.b;
+  const ids = [['a00','a01','a02'],['a10','a11','a12'],['a20','a21','a22']];
+  const bids = ['b0','b1','b2'];
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) document.getElementById(ids[i][j]).value = A[i][j];
+    document.getElementById(bids[i]).value = b[i];
+  }
+  runAll();
+}
+
+// ─────────────────────────────────────────────
+// RUN ALL METHODS
+// ─────────────────────────────────────────────
+function runAll() {
+  const { A, b } = getMatrix();
+  const tol = parseFloat(document.getElementById('tol').value) || 1e-6;
+  const omega = parseFloat(document.getElementById('omega').value) || 1.25;
+  const maxIter = parseInt(document.getElementById('maxIter').value) || 1000;
+  const sc = SCENARIOS[currentScenario];
+
+  // Exact solution via LU
+  const luResult = solveLU(A, b);
+  const exact = luResult.x;
+
+  const results = {
+    lu: luResult,
+    jacobi: solveJacobi(A, b, tol, maxIter),
+    gs: solveGaussSeidel(A, b, tol, maxIter),
+    sor: solveSOR(A, b, tol, maxIter, omega),
+    pcg: solvePCG(A, b, tol, maxIter)
+  };
+
+  const kappa = conditionNumber(A);
+  renderContent(A, b, exact, results, sc, kappa, tol);
+}
+
+// ─────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────
+function renderContent(A, b, exact, results, sc, kappa, tol) {
+  const fmt = v => v === null ? '—' : v.toFixed(5);
+  const fmtShort = v => v === null ? '—' : v.toPrecision(4);
+
+  function methCard(key, label, res) {
+    if (!res) return '';
+    const conv = res.converged;
+    const err = exact && res.x ? norm(vecSub(res.x, exact)) : null;
+    const x = res.x;
+    return `
+    <div class="method-card ${conv?'converged':'diverged'}">
+      <h4>${label} <span class="status ${conv?'ok':'fail'}">${conv?'CONVERGIÓ':'NO CONV.'}</span></h4>
+      <div class="method-stats">
+        <div class="stat"><span class="stat-label">Iteraciones</span><span class="stat-val">${res.iters || 'N/A'}</span></div>
+        <div class="stat"><span class="stat-label">Residuo final</span><span class="stat-val">${res.residuals&&res.residuals.length?res.residuals[res.residuals.length-1].toExponential(2):'—'}</span></div>
+        <div class="stat"><span class="stat-label">Error vs LU</span><span class="stat-val">${err!==null?err.toExponential(2):'—'}</span></div>
+        <div class="stat"><span class="stat-label">Método</span><span class="stat-val" style="font-size:0.65rem">${key==='lu'?'Directo':'Iterativo'}</span></div>
+      </div>
+      ${x ? `<div class="solution-vec">
+        <div class="sol-chip"><span>x₁=</span>${fmtShort(x[0])}</div>
+        <div class="sol-chip"><span>x₂=</span>${fmtShort(x[1])}</div>
+        <div class="sol-chip"><span>x₃=</span>${fmtShort(x[2])}</div>
+      </div>` : `<div class="error-msg">${res.error||'Sin solución'}</div>`}
+    </div>`;
+  }
+
+  function eqStr(row, bi) {
+    const vars = ['x₁','x₂','x₃'];
+    return row.map((v,j) => {
+      const sign = j>0 ? (v>=0?' + ':' − ') : '';
+      return `<span class="coeff">${sign}${Math.abs(v)}</span>${vars[j]}`;
+    }).join('') + ` = <span class="rhs">${bi}</span>`;
+  }
+
+  const kappaColor = kappa > 1e6 ? '#e05c5c' : kappa > 1e3 ? '#c9a84c' : '#56d364';
+  const kappaLabel = kappa > 1e6 ? 'MUY MAL CONDICIONADO' : kappa > 1e3 ? 'MODERADO' : 'BIEN CONDICIONADO';
+
+  // Table rows
+  function tableRow(label, res, isLU) {
+    if (!res) return '';
+    const c = res.converged;
+    return `<tr>
+      <td style="color:var(--text);font-weight:500">${label}</td>
+      <td>${res.iters || (isLU?'—':'∞')}</td>
+      <td>${res.residuals&&res.residuals.length?res.residuals[res.residuals.length-1].toExponential(1):'—'}</td>
+      <td><span class="${c?'tick':'cross'}">${c?'✓':'✗'}</span></td>
+      <td style="font-size:0.65rem;color:var(--muted)">${isLU?'O(n³)':'O(n²/iter)'}</td>
+    </tr>`;
+  }
+
+  document.getElementById('content').innerHTML = `
+    <div class="context-card">
+      <div class="ctx-item">
+        <span class="ctx-label">x₁ — Proteínas</span>
+        <span class="ctx-val" style="color:#c9a84c">g/kg·h</span>
+        <span class="ctx-desc">Síntesis muscular y enzimática</span>
+      </div>
+      <div class="ctx-item">
+        <span class="ctx-label">x₂ — Lípidos</span>
+        <span class="ctx-val" style="color:#4fa3a5">g/kg·h</span>
+        <span class="ctx-desc">Combustible de vuelo y membranas</span>
+      </div>
+      <div class="ctx-item">
+        <span class="ctx-label">x₃ — Carbohidratos</span>
+        <span class="ctx-val" style="color:#e05c5c">g/kg·h</span>
+        <span class="ctx-desc">Glucemia cerebral y glucógeno</span>
+      </div>
+    </div>
+
+    <div class="system-display">
+      <h3>Sistema de Ecuaciones — ${sc.name}</h3>
+      <div class="cond-bar" style="margin-bottom:0.8rem">
+        <span class="cond-label">Número de condición κ(A):</span>
+        <span class="cond-val" style="color:${kappaColor}">${kappa===Infinity?'∞':kappa.toExponential(3)}</span>
+        <span class="cond-interp" style="color:${kappaColor}">${kappaLabel}</span>
+      </div>
+      <div class="equations">
+        ${A.map((row,i)=>`<div class="eq"><span class="eq-label">E${i+1}:</span>${eqStr(row,b[i])}</div>`).join('')}
+      </div>
+      <div style="margin-top:0.8rem;font-family:var(--mono);font-size:0.72rem;color:var(--muted)">
+        b representa: gasto energético por compartimento tisular (kcal/kg·h)
+      </div>
+    </div>
+
+    <div class="results-grid">
+      ${methCard('lu','LU — Factorización (Directo)', results.lu)}
+      ${methCard('jacobi','Jacobi', results.jacobi)}
+      ${methCard('gs','Gauss-Seidel', results.gs)}
+      ${methCard('sor','SOR (ω='+document.getElementById('omega').value+')', results.sor)}
+      ${methCard('pcg','Gradiente Conjugado Precond.', results.pcg)}
+      <div class="method-card">
+        <h4>Solución Exacta (LU) <span class="status ok">REFERENCIA</span></h4>
+        <div class="method-stats">
+          <div class="stat"><span class="stat-label">x₁ Proteínas</span><span class="stat-val">${exact?fmt(exact[0]):'—'}</span></div>
+          <div class="stat"><span class="stat-label">x₂ Lípidos</span><span class="stat-val">${exact?fmt(exact[1]):'—'}</span></div>
+          <div class="stat"><span class="stat-label">x₃ Carbohidratos</span><span class="stat-val">${exact?fmt(exact[2]):'—'}</span></div>
+          <div class="stat"><span class="stat-label">Residuo ‖Ax−b‖</span><span class="stat-val">${exact?norm(vecSub(matVec(A,exact),b)).toExponential(2):'—'}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <h3>Convergencia del Residuo ‖r‖ por Iteración (log₁₀)</h3>
+      <div class="chart-wrapper">
+        <canvas id="convChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-section">
+      <h3>Tabla Comparativa de Eficiencia — Tolerancia ${tol.toExponential(0)}</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Método</th>
+            <th>Iteraciones</th>
+            <th>Residuo final</th>
+            <th>Convergió</th>
+            <th>Complejidad</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRow('Factorización LU', results.lu, true)}
+          ${tableRow('Jacobi', results.jacobi, false)}
+          ${tableRow('Gauss-Seidel', results.gs, false)}
+          ${tableRow('SOR', results.sor, false)}
+          ${tableRow('Grad. Conj. Prec.', results.pcg, false)}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bio-section">
+      <h3>Interpretación Biológica</h3>
+      <p>${sc.bio}</p>
+    </div>
+
+    <div class="plane-section">
+      <h3>Visualización 3D de Planos — Intersección del Sistema (n=3)</h3>
+      <canvas id="plane3d-canvas"></canvas>
+      <div class="plane3d-legend">
+        <div class="plane3d-legend-item"><div class="swatch" style="background:#c9a84c"></div>E₁: Balance Proteínas</div>
+        <div class="plane3d-legend-item"><div class="swatch" style="background:#4fa3a5"></div>E₂: Balance Lípidos</div>
+        <div class="plane3d-legend-item"><div class="swatch" style="background:#e05c5c"></div>E₃: Balance Carbohidratos</div>
+        <div class="plane3d-legend-item"><div class="swatch" style="background:#ffffff;border-radius:50%"></div>Solución x*</div>
+      </div>
+      <div class="plane3d-hint">Arrastrá para rotar · Scroll para zoom</div>
+    </div>
+
+    <div class="comp-table-section">
+      <h3>Tabla Comparativa Global — Los Tres Escenarios (Tolerancia ${tol.toExponential(0)})</h3>
+      <table id="comp-table">
+        <thead>
+          <tr>
+            <th>Método</th>
+            <th class="ideal-h">Iter. (Ideal)</th>
+            <th class="stress-h">Iter. (Stress)</th>
+            <th class="bad-h">Iter. (Mal C.)</th>
+            <th class="ideal-h">Conv. Ideal</th>
+            <th class="stress-h">Conv. Stress</th>
+            <th class="bad-h">Conv. Mal C.</th>
+          </tr>
+        </thead>
+        <tbody id="comp-table-body">
+          <tr><td colspan="7" style="color:var(--muted);font-family:var(--mono);font-size:0.72rem;text-align:center">Calculando todos los escenarios…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  // Render chart
+  const ctx = document.getElementById('convChart').getContext('2d');
+  if (convergenceChart) convergenceChart.destroy();
+
+  const logRes = arr => arr ? arr.map(v => Math.log10(Math.max(v, 1e-16))) : [];
+
+  convergenceChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: Array.from({length: Math.max(
+        results.jacobi?.residuals?.length||0,
+        results.gs?.residuals?.length||0,
+        results.sor?.residuals?.length||0,
+        results.pcg?.residuals?.length||0
+      )}, (_,i)=>i+1),
+      datasets: [
+        {
+          label: 'Jacobi',
+          data: logRes(results.jacobi?.residuals),
+          borderColor: '#c9a84c',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3
+        },
+        {
+          label: 'Gauss-Seidel',
+          data: logRes(results.gs?.residuals),
+          borderColor: '#56d364',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3
+        },
+        {
+          label: 'SOR',
+          data: logRes(results.sor?.residuals),
+          borderColor: '#4fa3a5',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.3
+        },
+        {
+          label: 'PCG',
+          data: logRes(results.pcg?.residuals),
+          borderColor: '#e05c5c',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          borderDash: [4,2]
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 400 },
+      plugins: {
+        legend: {
+          labels: {
+            color: '#8b949e',
+            font: { family: "'IBM Plex Mono'", size: 11 },
+            boxWidth: 20
+          }
+        },
+        tooltip: {
+          backgroundColor: '#161b22',
+          borderColor: '#21262d',
+          borderWidth: 1,
+          titleColor: '#e6edf3',
+          bodyColor: '#8b949e',
+          titleFont: { family: "'IBM Plex Mono'" },
+          bodyFont: { family: "'IBM Plex Mono'" },
+          callbacks: {
+            label: ctx => `${ctx.dataset.label}: 10^${ctx.parsed.y.toFixed(2)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#8b949e', font: { family: "'IBM Plex Mono'", size: 10 }, maxTicksLimit: 15 },
+          grid: { color: 'rgba(33,38,45,0.8)' },
+          title: { display: true, text: 'Iteración', color: '#8b949e', font: { family: "'IBM Plex Mono'", size: 11 } }
+        },
+        y: {
+          ticks: { color: '#8b949e', font: { family: "'IBM Plex Mono'", size: 10 },
+            callback: v => `10^${v.toFixed(0)}`
+          },
+          grid: { color: 'rgba(33,38,45,0.8)' },
+          title: { display: true, text: 'log₁₀(‖r‖)', color: '#8b949e', font: { family: "'IBM Plex Mono'", size: 11 } }
+        }
+      }
+    }
+  });
+
+  // 3D planes
+  render3DPlanes(A, b, exact);
+
+  // Comparative table (all scenarios)
+  buildComparativeTable(tol, parseInt(document.getElementById('maxIter').value)||1000, parseFloat(document.getElementById('omega').value)||1.25);
+}
+
+// Init
+window.onload = () => loadScenario('ideal');
+
+// ─────────────────────────────────────────────
+// 3D PLANE VISUALIZATION (Three.js)
+// ─────────────────────────────────────────────
+let threeRenderer = null, threeScene = null, threeCamera = null;
+let planeAnimId = null;
+let isDragging = false, lastMouse = {x:0, y:0};
+let spherical = {theta: 0.6, phi: 1.1, r: 14};
+
+function render3DPlanes(A, b, sol) {
+  const canvas = document.getElementById('plane3d-canvas');
+  if (!canvas) return;
+
+  // Cleanup previous
+  if (planeAnimId) cancelAnimationFrame(planeAnimId);
+  if (threeRenderer) { threeRenderer.dispose(); }
+
+  const W = canvas.clientWidth || 600;
+  const H = 360;
+  canvas.width = W; canvas.height = H;
+
+  threeRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  threeRenderer.setSize(W, H);
+  threeRenderer.setClearColor(0x0a0e14, 1);
+
+  threeScene = new THREE.Scene();
+  threeCamera = new THREE.PerspectiveCamera(45, W/H, 0.1, 100);
+
+  // Normalize A/b for display (scale so planes fit nicely)
+  const maxA = Math.max(...A.flat().map(Math.abs), ...b.map(Math.abs));
+  const scale = 5 / (maxA || 1);
+  const As = A.map(r => r.map(v => v * scale));
+  const bs = b.map(v => v * scale);
+
+  const planeColors = [0xc9a84c, 0x4fa3a5, 0xe05c5c];
+  const size = 6;
+  const segs = 30;
+
+  for (let p = 0; p < 3; p++) {
+    const [a0, a1, a2] = As[p];
+    const bi = bs[p];
+    // Generate plane geometry sampling x1 and x2, solving x3 = (b - a0*x1 - a1*x2)/a2
+    // or x2 = (b - a0*x1 - a2*x3)/a1 depending on dominant coeff
+    const dom = [Math.abs(a0), Math.abs(a1), Math.abs(a2)].indexOf(Math.max(Math.abs(a0),Math.abs(a1),Math.abs(a2)));
+    const positions = [];
+    const indices = [];
+    const step = size * 2 / segs;
+
+    for (let i = 0; i <= segs; i++) {
+      for (let j = 0; j <= segs; j++) {
+        const u = -size + i * step;
+        const v = -size + j * step;
+        let x, y, z;
+        if (dom === 2 && Math.abs(a2) > 1e-8) {
+          x = u; y = v; z = (bi - a0*u - a1*v) / a2;
+        } else if (dom === 1 && Math.abs(a1) > 1e-8) {
+          x = u; z = v; y = (bi - a0*u - a2*v) / a1;
+        } else if (Math.abs(a0) > 1e-8) {
+          y = u; z = v; x = (bi - a1*u - a2*v) / a0;
+        } else { x=u; y=v; z=0; }
+        // Clamp to visible range
+        x = Math.max(-size, Math.min(size, x));
+        y = Math.max(-size, Math.min(size, y));
+        z = Math.max(-size, Math.min(size, z));
+        positions.push(x, y, z);
+      }
+    }
+    for (let i = 0; i < segs; i++) {
+      for (let j = 0; j < segs; j++) {
+        const a = i*(segs+1)+j, b2 = a+1, c = a+(segs+1), d = c+1;
+        indices.push(a,b2,c, b2,d,c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshBasicMaterial({ color: planeColors[p], transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    threeScene.add(new THREE.Mesh(geo, mat));
+    // Wireframe
+    const wmat = new THREE.MeshBasicMaterial({ color: planeColors[p], wireframe: true, transparent: true, opacity: 0.10 });
+    threeScene.add(new THREE.Mesh(geo.clone(), wmat));
+  }
+
+  // Axes
+  const axMat = c => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.4 });
+  const axLen = 7;
+  [[1,0,0,0xff4444],[0,1,0,0x44ff44],[0,0,1,0x4444ff]].forEach(([dx,dy,dz,col]) => {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-dx*axLen,-dy*axLen,-dz*axLen), new THREE.Vector3(dx*axLen,dy*axLen,dz*axLen)]);
+    threeScene.add(new THREE.Line(g, axMat(col)));
+  });
+
+  // Grid
+  const grid = new THREE.GridHelper(12, 12, 0x21262d, 0x21262d);
+  grid.material.opacity = 0.3; grid.material.transparent = true;
+  threeScene.add(grid);
+
+  // Solution point
+  if (sol) {
+    const sx = sol[0]*scale, sy = sol[1]*scale, sz = sol[2]*scale;
+    const clamp = v => Math.max(-size+0.5, Math.min(size-0.5, v));
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    sphere.position.set(clamp(sx), clamp(sy), clamp(sz));
+    threeScene.add(sphere);
+    // Glow
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 })
+    );
+    glow.position.copy(sphere.position);
+    threeScene.add(glow);
+  }
+
+  // Ambient light
+  threeScene.add(new THREE.AmbientLight(0xffffff, 0.8));
+
+  // Camera positioning
+  function updateCamera() {
+    threeCamera.position.set(
+      spherical.r * Math.sin(spherical.phi) * Math.sin(spherical.theta),
+      spherical.r * Math.cos(spherical.phi),
+      spherical.r * Math.sin(spherical.phi) * Math.cos(spherical.theta)
+    );
+    threeCamera.lookAt(0, 0, 0);
+  }
+  updateCamera();
+
+  // Mouse events
+  canvas.onmousedown = e => { isDragging = true; lastMouse = {x: e.clientX, y: e.clientY}; };
+  canvas.onmouseup = () => { isDragging = false; };
+  canvas.onmouseleave = () => { isDragging = false; };
+  canvas.onmousemove = e => {
+    if (!isDragging) return;
+    const dx = e.clientX - lastMouse.x;
+    const dy = e.clientY - lastMouse.y;
+    spherical.theta -= dx * 0.01;
+    spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi - dy * 0.01));
+    lastMouse = {x: e.clientX, y: e.clientY};
+    updateCamera();
+  };
+  canvas.onwheel = e => {
+    spherical.r = Math.max(5, Math.min(30, spherical.r + e.deltaY * 0.02));
+    updateCamera();
+    e.preventDefault();
+  };
+
+  // Auto-rotate
+  let autoAngle = 0;
+  function animate() {
+    planeAnimId = requestAnimationFrame(animate);
+    if (!isDragging) {
+      autoAngle += 0.003;
+      spherical.theta = 0.6 + autoAngle;
+      updateCamera();
+    }
+    threeRenderer.render(threeScene, threeCamera);
+  }
+  animate();
+}
+
+// ─────────────────────────────────────────────
+// COMPARATIVE TABLE (all 3 scenarios at once)
+// ─────────────────────────────────────────────
+function buildComparativeTable(tol, maxIter, omega) {
+  const tbody = document.getElementById('comp-table-body');
+  if (!tbody) return;
+
+  const keys = ['ideal','stress','bad'];
+  const allResults = {};
+  for (const k of keys) {
+    const s = SCENARIOS[k];
+    allResults[k] = {
+      lu:     solveLU(s.A, s.b),
+      jacobi: solveJacobi(s.A, s.b, tol, maxIter),
+      gs:     solveGaussSeidel(s.A, s.b, tol, maxIter),
+      sor:    solveSOR(s.A, s.b, tol, maxIter, omega),
+      pcg:    solvePCG(s.A, s.b, tol, maxIter)
+    };
+  }
+
+  const methods = [
+    ['lu',     'Factorización LU',       true],
+    ['jacobi', 'Jacobi',                 false],
+    ['gs',     'Gauss-Seidel',           false],
+    ['sor',    'SOR',                    false],
+    ['pcg',    'Grad. Conj. Prec.',      false]
+  ];
+
+  const iterCell = (res, isLU) => {
+    if (!res) return '<td>—</td>';
+    const v = isLU ? '—' : (res.iters || (res.converged ? '≤1' : '∞'));
+    return `<td>${v}</td>`;
+  };
+  const convCell = (res) => {
+    if (!res) return '<td>—</td>';
+    return `<td><span class="${res.converged?'tick':'cross'}">${res.converged?'✓':'✗'}</span></td>`;
+  };
+
+  tbody.innerHTML = methods.map(([key, label, isLU]) => {
+    return `<tr>
+      <td style="color:var(--text);font-weight:500">${label}</td>
+      ${iterCell(allResults.ideal[key], isLU)}
+      ${iterCell(allResults.stress[key], isLU)}
+      ${iterCell(allResults.bad[key], isLU)}
+      ${convCell(allResults.ideal[key])}
+      ${convCell(allResults.stress[key])}
+      ${convCell(allResults.bad[key])}
+    </tr>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
